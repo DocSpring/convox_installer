@@ -1,32 +1,41 @@
-resource "aws_elasticache_cluster" "elasticache_cluster" {
-  cluster_id           = "<%= config.fetch(:stack_name) %>-elasticache-<%= config.fetch(:random_id) %>"
-  engine               = "<%= config[:elasticache_engine] || 'redis' %>"
-  engine_version       = "<%= config[:elasticache_engine_version] || '7.1' %>"
-  node_type            = "<%= config[:elasticache_node_type] || 'cache.t3.medium' %>"
-  num_cache_nodes      = <%= config[:elasticache_num_cache_nodes] || 1 %>
-  port                 = <%= config[:elasticache_port] || 6379 %>
-  
-  subnet_group_name = aws_elasticache_subnet_group.elasticache_subnet_group.name
+# Written by convox_installer. It rewrites this file every time it runs.
+
+resource "aws_elasticache_replication_group" "redis" {
+  replication_group_id       = <%= s(:replication_group_id) %>
+  description                = <%= s(:description) %>
+  engine                     = <%= s(:engine) %>
+  engine_version             = <%= s(:engine_version) %>
+  node_type                  = <%= s(:node_type) %>
+  num_cache_clusters         = <%= v(:num_cache_clusters) %>
+  port                       = <%= v(:port) %>
+  automatic_failover_enabled = <%= v(:failover) %>
+  multi_az_enabled           = <%= v(:failover) %>
+  at_rest_encryption_enabled = true
+  transit_encryption_enabled = true
+  auth_token                 = <%= s(:auth_token) %>
+  apply_immediately          = true
+
+  subnet_group_name  = aws_elasticache_subnet_group.elasticache_subnet_group.name
   security_group_ids = [aws_security_group.elasticache_security_group.id]
 }
 
 resource "aws_elasticache_subnet_group" "elasticache_subnet_group" {
-  name       = "<%= config.fetch(:stack_name) %>-elasticache-cluster-subnetgroup-<%= config.fetch(:random_id) %>"
+  name       = <%= s(:subnet_group_name) %>
   subnet_ids = module.system.cluster.subnets
 }
 
 resource "aws_security_group" "elasticache_security_group" {
-  name = "<%= config.fetch(:stack_name) %>-elasticache-securitygroup-<%= config.fetch(:random_id) %>"
+  name = <%= s(:security_group_name) %>
 
   description = "Elasticache Security Group (Managed by Terraform)"
   vpc_id      = module.system.cluster.vpc
 
-  # Only Redis in
+  # Redis from inside the rack's VPC only
   ingress {
-    from_port   = 6379
-    to_port     = 6379
+    from_port   = <%= v(:port) %>
+    to_port     = <%= v(:port) %>
     protocol    = "tcp"
-    cidr_blocks = ["10.1.0.0/16"]
+    cidr_blocks = [data.aws_vpc.convox_installer_rack.cidr_block]
   }
 
   # Allow all outbound traffic

@@ -1,0 +1,11 @@
+# Written by convox_installer. It rewrites this file every time it runs.
+# Shared by the S3, RDS and ElastiCache configs in this directory. The Convox rack's own
+# configuration is in main.tf.
+
+provider "aws" {
+  region = <%= s(:region) %>
+}
+
+data "aws_vpc" "convox_installer_rack" {
+  id = module.system.cluster.vpc
+}

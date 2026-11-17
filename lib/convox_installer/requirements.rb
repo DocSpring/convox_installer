@@ -1,77 +1,51 @@
 # frozen_string_literal: true
 
-require 'highline'
-require 'os'
-require 'logger'
+require 'json'
+require 'rubygems'
 
 module ConvoxInstaller
+  # Checks that convox (v3), the AWS CLI (v2) and terraform or OpenTofu (1.6+) are installed.
   class Requirements
-    attr_accessor :ecr_label, :logger
+    MINIMUM_TERRAFORM = Gem::Version.new('1.6.0')
+    # `aws configure export-credentials` arrived in AWS CLI 2.9.
+    MINIMUM_AWS_CLI = Gem::Version.new('2.9.0')
+
+    attr_accessor :logger
+    attr_reader :context
 
     def initialize(options = {})
-      @ecr_label = options[:ecr_label]
-      @logger = Logger.new($stdout)
-      logger.level = options[:log_level] || Logger::INFO
+      @context = options[:context] || Context.new(log_level: options[:log_level])
+      @logger = context.logger
+      @terraform_preference = options[:terraform_binary]
     end
 
     def ensure_requirements!
       logger.debug 'Checking for required commands...'
 
-      @missing_packages = []
-      unless command_present? 'convox'
-        @missing_packages << {
-          name: 'convox',
-          brew: 'convox',
-          docs: 'https://docs.convox.com/introduction/installation'
-        }
-      end
+      missing = []
+      missing << 'convox' unless command_present?('convox')
+      missing << 'aws' unless command_present?('aws')
+      terraform = terraform_binary
+      missing << (@terraform_preference || 'terraform') unless terraform
+      raise_missing!(missing) if missing.any?
 
-      unless command_present? 'aws'
-        @missing_packages << {
-          name: 'aws',
-          brew: 'awscli',
-          docs: 'https://docs.aws.amazon.com/cli/latest/userguide/cli-chap-install.html'
-        }
-      end
+      check_convox_version!
+      check_aws_cli_version!
+      check_terraform_version!(terraform)
+      context.terraform_binary = terraform
+      true
+    end
 
-      unless command_present? 'terraform'
-        @missing_packages << {
-          name: 'terraform',
-          brew: 'terraform',
-          docs: 'https://learn.hashicorp.com/tutorials/terraform/install-cli'
-        }
-      end
+    # terraform_binary setting (terraform, tofu or a path), otherwise terraform, otherwise tofu.
+    def terraform_binary
+      return find_command(@terraform_preference) if @terraform_preference
 
-      if @missing_packages.any?
-        logger.error 'This script requires the convox and AWS CLI tools.'
-        if OS.mac?
-          logger.error 'Please run: brew install ' \
-                       "#{@missing_packages.map { |p| p[:brew] }.join(' ')}"
-        else
-          logger.error 'Installation Instructions:'
-          @missing_packages.each do |package|
-            logger.error "* #{package[:name]}: #{package[:docs]}"
-          end
-        end
-        quit!
-      end
-
-      client = Convox::Client.new
-      if client.convox_3_cli?
-        logger.debug "=> Convox CLI is version 3.x.x (#{client.cli_version_string})"
-        return
-      end
-
-      logger.error 'This script requires Convox CLI version 3.x.x. ' \
-                   "Your Convox CLI version is: #{client.cli_version_string}"
-      logger.error "Please run 'brew update convox' or follow the instructions " \
-                   'at https://docs.convox.com/getting-started/introduction'
-      quit!
+      find_command('terraform') || find_command('tofu')
     end
 
     def command_present?(command)
-      path = find_command command
-      if path.present?
+      path = find_command(command)
+      if path
         logger.debug "=> Found #{command}: #{path}"
         return true
       end
@@ -81,11 +55,79 @@ module ConvoxInstaller
 
     # Stubbed in tests
     def find_command(command)
-      `which #{command} 2>/dev/null`.chomp
+      context.shell.which(command)
     end
 
-    def quit!
-      exit 1
+    private
+
+    def raise_missing!(missing)
+      os = Platform.os
+      hints = missing.map do |tool|
+        hint_key = %w[tofu terraform].include?(File.basename(tool)) ? 'terraform' : tool
+        hint_key = 'terraform' unless Platform::INSTALL_HINTS.key?(hint_key)
+        "#{tool}: #{Platform.install_hint(hint_key, os: os)}"
+      end
+      raise PreconditionFailed.new(
+        "This installer needs the convox, aws and terraform (or tofu) commands. Missing: #{missing.join(', ')}.",
+        next_step: "Install them, then run the same command again. #{hints.join(' | ')}"
+      )
+    end
+
+    def check_convox_version!
+      client = Convox::Client.new(context: context)
+      version = client.cli_version_string
+      if version == 'dev'
+        logger.warn 'The Convox CLI was built from source (version "dev"); assuming it is v3.'
+        return
+      end
+      if client.convox_3_cli?
+        logger.debug "=> Convox CLI is version 3.x.x (#{version})"
+        return
+      end
+
+      raise PreconditionFailed.new(
+        "This installer needs Convox CLI version 3.x.x. Your Convox CLI version is: #{version.inspect}",
+        next_step: "Install the v3 CLI: #{Platform.install_hint('convox')} " \
+                   '(https://docs.convox.com/installation/cli). ' \
+                   'Convox v2 racks need convox_installer 1.0.9.'
+      )
+    end
+
+    def check_aws_cli_version!
+      result = context.shell.capture(%w[aws --version])
+      text = "#{result.stdout} #{result.stderr}"
+      version = text[%r{aws-cli/(\d+\.\d+\.\d+)}, 1]
+      return if version && Gem::Version.new(version) >= MINIMUM_AWS_CLI
+
+      raise PreconditionFailed.new(
+        "This installer needs AWS CLI version #{MINIMUM_AWS_CLI} or later. Found: #{version || text.strip.inspect}",
+        next_step: "Install AWS CLI v2: #{Platform.install_hint('aws')}"
+      )
+    end
+
+    def check_terraform_version!(binary)
+      result = context.shell.capture([binary, 'version', '-json'])
+      version = parse_terraform_version(result)
+      if version && Gem::Version.new(version) >= MINIMUM_TERRAFORM
+        logger.debug "=> #{File.basename(binary)} version #{version}"
+        return
+      end
+
+      raise PreconditionFailed.new(
+        "This installer needs Terraform or OpenTofu #{MINIMUM_TERRAFORM} or later. " \
+        "#{binary} reported: #{version || 'no version'}",
+        next_step: "Upgrade: #{Platform.install_hint('terraform')}"
+      )
+    end
+
+    def parse_terraform_version(result)
+      begin
+        version = JSON.parse(result.stdout)['terraform_version']
+        return version if version
+      rescue JSON::ParserError
+        # Older releases have no -json flag; fall back to the text output.
+      end
+      "#{result.stdout} #{result.stderr}"[/v?(\d+\.\d+\.\d+)/, 1]
     end
   end
 end

@@ -1,15 +1,20 @@
-require: rubocop-rspec
+plugins:
+  - rubocop-rspec
 
 AllCops:
   NewCops: enable
-  TargetRubyVersion: 2.5
+  TargetRubyVersion: 3.2
+  SuggestExtensions: false
+  Exclude:
+    - vendor/**/*
+    - tmp/**/*
 
 Style/MixinUsage:
   Exclude:
     - examples/**/*
 
 Layout/LineLength:
-  Max: 100
+  Max: 120
 
 Style/StringLiterals:
   EnforcedStyle: single_quotes
@@ -47,6 +52,9 @@ Metrics/BlockLength:
 Metrics/BlockNesting:
   Max: 7
 
+Naming/PredicateMethod:
+  Enabled: false
+
 RSpec/MessageSpies:
   Enabled: false
 
@@ -59,5 +67,13 @@ RSpec/MultipleExpectations:
 RSpec/ExampleLength:
   Enabled: false
 
-RSpec/AnyInstance:
+RSpec/MultipleMemoizedHelpers:
   Enabled: false
+
+RSpec/NestedGroups:
+  Max: 4
+
+# The fake convox, aws and terraform commands print their output.
+RSpec/Output:
+  Exclude:
+    - spec/fixtures/**/*

@@ -10,20 +10,21 @@ Gem::Specification.new do |s|
   s.authors = ['DocSpring, Inc.']
   s.email = ['support@docspring.com']
   s.homepage = 'https://github.com/DocSpring/convox_installer'
-  s.summary = 'Build a Convox installation workflow'
-  s.description = 'Build a Convox installation workflow'
+  s.summary = 'Write installation scripts that set up a Convox v3 rack and an app on AWS'
+  s.description = 'A Ruby DSL for installation scripts that install a Convox v3 rack on AWS, add an S3 bucket, ' \
+                  'RDS Postgres and ElastiCache Redis with Terraform, and deploy an app. Scripts are idempotent ' \
+                  'and resumable, and run interactively or unattended with JSON output.'
   s.license = 'MIT'
-  s.required_ruby_version = '>= 2.5'
+  s.required_ruby_version = '>= 3.2'
 
-  s.add_runtime_dependency 'activesupport', '>= 5.2.3'
-  s.add_runtime_dependency 'highline', '>= 1.7.10'
-  s.add_runtime_dependency 'httparty', '>= 0.17.0'
-  s.add_runtime_dependency 'json', '>= 2.2.0'
-  s.add_runtime_dependency 'os', '>= 1.0.1'
+  s.add_dependency 'highline', '>= 2.0', '< 4'
+  # logger leaves Ruby's default gems in Ruby 3.5.
+  s.add_dependency 'logger', '>= 1.5'
 
-  s.files = `git ls-files`.split("\n").uniq.sort.reject(&:empty?) - ['Gemfile.lock']
-  s.test_files = `git ls-files spec test`.split("\n")
+  s.files = Dir['lib/**/*.rb', 'terraform/*.erb', 'examples/*.rb', 'README.md', 'CHANGELOG.md', 'AGENTS.md', 'LICENSE']
   s.executables = []
   s.require_paths = ['lib']
   s.metadata['rubygems_mfa_required'] = 'true'
+  s.metadata['changelog_uri'] = 'https://github.com/DocSpring/convox_installer/blob/master/CHANGELOG.md'
+  s.metadata['source_code_uri'] = 'https://github.com/DocSpring/convox_installer'
 end
