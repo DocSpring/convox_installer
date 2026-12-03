@@ -3,3 +3,6 @@ log
 convox.yml
 .convox
 convox_installer-*.gem
+Gemfile.lock
+.installer_config.json
+.rspec_status

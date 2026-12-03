@@ -1,38 +1,45 @@
+# Written by convox_installer. It rewrites this file every time it runs.
+
 resource "aws_db_instance" "rds_database" {
-  allocated_storage    = <%= config[:database_allocated_storage] || 30 %>
-  engine               = "<%= config[:database_engine] || 'postgres' %>"
-  engine_version       = "<%= config[:database_engine_version] || '15.7' %>"
-  instance_class       = "<%= config[:database_instance_class] || 'db.t3.small' %>"
-  db_name              = "<%= config.fetch(:stack_name).gsub('-', '_') %>_database"
-  identifier           = "<%= config.fetch(:stack_name) %>-rds-<%= config.fetch(:random_id) %>"
-  multi_az             = <%= config[:database_multi_az] || true %>
-  username             = "<%= config.fetch(:database_username) %>"
-  password             = "<%= config.fetch(:database_password) %>"
+  identifier                  = <%= s(:identifier) %>
+  engine                      = <%= s(:engine) %>
+  engine_version              = <%= s(:engine_version) %>
+  instance_class              = <%= s(:instance_class) %>
+  allocated_storage           = <%= v(:allocated_storage) %>
+  storage_type                = <%= s(:storage_type) %>
+  storage_encrypted           = <%= v(:storage_encrypted) %>
+  db_name                     = <%= s(:db_name) %>
+  username                    = <%= s(:username) %>
+  password                    = <%= s(:password) %>
+  multi_az                    = <%= v(:multi_az) %>
+  backup_retention_period     = <%= v(:backup_retention_period) %>
+  deletion_protection         = <%= v(:deletion_protection) %>
+  allow_major_version_upgrade = <%= v(:allow_major_version_upgrade) %>
 
-  final_snapshot_identifier = "<%= config.fetch(:stack_name) %>-rds-<%= config.fetch(:random_id) %>-final-snapshot"
-  skip_final_snapshot = false
+  final_snapshot_identifier = <%= s(:final_snapshot_identifier) %>
+  skip_final_snapshot       = false
 
-  db_subnet_group_name = aws_db_subnet_group.rds_subnet_group.name
+  db_subnet_group_name   = aws_db_subnet_group.rds_subnet_group.name
   vpc_security_group_ids = [aws_security_group.rds_security_group.id]
 }
 
 resource "aws_db_subnet_group" "rds_subnet_group" {
-  name       = "<%= config.fetch(:stack_name) %>-rds-subnetgroup-<%= config.fetch(:random_id) %>"
+  name       = <%= s(:subnet_group_name) %>
   subnet_ids = module.system.cluster.subnets
 }
 
 resource "aws_security_group" "rds_security_group" {
-  name = "<%= config.fetch(:stack_name) %>-rds-database-securitygroup-<%= config.fetch(:random_id) %>"
+  name = <%= s(:security_group_name) %>
 
   description = "RDS Security Group (Managed by Terraform)"
   vpc_id      = module.system.cluster.vpc
 
-  # Only Postgres in
+  # Postgres from inside the rack's VPC only
   ingress {
     from_port   = 5432
     to_port     = 5432
     protocol    = "tcp"
-    cidr_blocks = ["10.1.0.0/16"]
+    cidr_blocks = [data.aws_vpc.convox_installer_rack.cidr_block]
   }
 
   # Allow all outbound traffic

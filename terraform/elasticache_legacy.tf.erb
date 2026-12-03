@@ -1,0 +1,44 @@
+# Written by convox_installer. It rewrites this file every time it runs.
+#
+# The single-node cluster that convox_installer 3.x created (no TLS, no AUTH). Installs that
+# already have it keep it, because moving to a replication group would replace the cluster.
+
+resource "aws_elasticache_cluster" "elasticache_cluster" {
+  cluster_id      = <%= s(:cluster_id) %>
+  engine          = <%= s(:engine) %>
+  engine_version  = <%= s(:engine_version) %>
+  node_type       = <%= s(:node_type) %>
+  num_cache_nodes = <%= v(:num_cache_nodes) %>
+  port            = <%= v(:port) %>
+
+  subnet_group_name  = aws_elasticache_subnet_group.elasticache_subnet_group.name
+  security_group_ids = [aws_security_group.elasticache_security_group.id]
+}
+
+resource "aws_elasticache_subnet_group" "elasticache_subnet_group" {
+  name       = <%= s(:subnet_group_name) %>
+  subnet_ids = module.system.cluster.subnets
+}
+
+resource "aws_security_group" "elasticache_security_group" {
+  name = <%= s(:security_group_name) %>
+
+  description = "Elasticache Security Group (Managed by Terraform)"
+  vpc_id      = module.system.cluster.vpc
+
+  # Redis from inside the rack's VPC only
+  ingress {
+    from_port   = 6379
+    to_port     = 6379
+    protocol    = "tcp"
+    cidr_blocks = [data.aws_vpc.convox_installer_rack.cidr_block]
+  }
+
+  # Allow all outbound traffic
+  egress {
+    from_port   = 0
+    to_port     = 0
+    protocol    = "-1"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+}

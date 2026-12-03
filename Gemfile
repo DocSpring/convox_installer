@@ -4,13 +4,10 @@ source 'https://rubygems.org'
 
 gemspec
 
-group :test do
-  gem 'pry', require: false
-  gem 'pry-byebug', require: false
-  gem 'rspec'
-  gem 'rubocop'
-  gem 'rubocop-daemon'
-  gem 'rubocop-rspec'
-  gem 'vcr'
-  gem 'webmock'
+group :development, :test do
+  gem 'rake'
+  gem 'rspec', '~> 3.13'
+  gem 'rubocop', '~> 1.75'
+  gem 'rubocop-rspec', '~> 3.6'
+  gem 'webmock', '~> 3.25'
 end
