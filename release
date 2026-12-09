@@ -1,4 +1,7 @@
 #!/bin/bash
-rm -f convox_installer-*.gem
-gem build convox_installer.gemspec
-gem push convox_installer-*.gem
+# Releases happen on GitHub Actions (.github/workflows/release.yml) with RubyGems trusted publishing.
+# Bump lib/convox_installer/version.rb and CHANGELOG.md in a PR, merge it, then tag and push:
+#   git tag -s vX.Y.Z -m "X.Y.Z" && git push origin vX.Y.Z
+# To publish an existing tag again: gh workflow run release.yml -f tag=vX.Y.Z
+echo "Releases run on GitHub Actions: see the comments in $0" >&2
+exit 1
