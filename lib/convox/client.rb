@@ -162,7 +162,7 @@ module Convox
         when :incomplete
           step.plan!(action: 'resume', state: 'incomplete',
                      reason: 'the rack directory exists but the rack has no API endpoint yet')
-          logger.info "Resuming the unfinished install of #{stack_name} (terraform apply in #{rack_dir})..."
+          logger.info "Resuming the unfinished install of #{stack_name} (terraform init and apply in #{rack_dir})..."
           resume_rack_install
         else
           require_config(%i[instance_type])
@@ -747,8 +747,10 @@ module Convox
       # Always init: a failed `convox rack install` can leave a .terraform directory with only some of the providers
       # (the registry failed part of the way through), and apply then fails with "no version is selected". Init does
       # nothing when the providers are already there.
-      run!([terraform, 'init', '-input=false', '-upgrade', *color_flags], env: terraform_env, chdir: rack_dir,
-                                                                          next_step: terraform_next_step)
+      run!([terraform, 'init', '-input=false', '-upgrade', *color_flags],
+           env: terraform_env, chdir: rack_dir,
+           next_step: 'Fix the problem shown above (a registry or network error usually goes away), then run the ' \
+                      'same command again.')
       run!([terraform, 'apply', '-auto-approve', '-input=false', *color_flags], env: terraform_env, chdir: rack_dir,
                                                                                 next_step: terraform_next_step)
     end
