@@ -53,7 +53,7 @@ Every event has `event` and `time` (UTC, ISO 8601). Secrets are replaced with `[
 
 ### Resuming
 
-Every step checks the current state first, so after a failure, fix the cause and run the same command again: finished steps report `skipped`. An interrupted `convox rack install` is resumed with `terraform apply` in the rack directory. Generated names and passwords are saved to the config file as soon as they're made, so a re-run reuses them. If the config file is lost, a re-run generates new ones and tries to create new resources, so keep it.
+Every step checks the current state first, so after a failure, fix the cause and run the same command again: finished steps report `skipped`. An interrupted `convox rack install` is resumed with `terraform init` and then `terraform apply` in the rack directory. Generated names and passwords are saved to the config file as soon as they're made, so a re-run reuses them. If the config file is lost, a re-run generates new ones and tries to create new resources, so keep it.
 
 ### Steps
 
