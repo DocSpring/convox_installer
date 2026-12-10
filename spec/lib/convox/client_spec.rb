@@ -167,6 +167,7 @@ RSpec.describe Convox::Client do
     it 'resumes an unfinished install with terraform apply in the rack directory' do
       dir = create_rack_dir('test-rack')
       @tf_outputs = {}
+      executor.on('/usr/bin/terraform', 'init') { '' }
       executor.on('/usr/bin/terraform', 'apply') do
         @tf_outputs = installed_outputs
         ''
@@ -179,6 +180,24 @@ RSpec.describe Convox::Client do
       expect(apply.chdir).to eq dir
       expect(apply.env).to include('AWS_STS_REGIONAL_ENDPOINTS' => 'regional')
       expect(executor.calls_matching('convox', 'rack', 'install')).to be_empty
+    end
+
+    it 'runs terraform init before resuming, even when a failed init left a .terraform directory' do
+      dir = create_rack_dir('test-rack') # with a .terraform directory, as a failed init leaves it
+      @tf_outputs = {}
+      executor.on('/usr/bin/terraform', 'init') { '' }
+      executor.on('/usr/bin/terraform', 'apply') do
+        @tf_outputs = installed_outputs
+        ''
+      end
+
+      client.install_convox
+
+      commands = executor.calls_matching('/usr/bin/terraform').map { |call| call.argv[1] } - ['output']
+      expect(commands).to eq %w[init apply]
+      init = executor.calls_matching('/usr/bin/terraform', 'init').first
+      expect(init.argv).to eq ['/usr/bin/terraform', 'init', '-input=false', '-upgrade', '-no-color']
+      expect(init.chdir).to eq dir
     end
 
     it 'fails with exit code 4 and a next step when convox rack install fails' do

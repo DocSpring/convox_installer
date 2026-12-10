@@ -744,9 +744,11 @@ module Convox
 
     def resume_rack_install
       terraform = terraform_binary
-      unless File.directory?(File.join(rack_dir, '.terraform'))
-        run!([terraform, 'init', '-input=false', '-upgrade', *color_flags], env: terraform_env, chdir: rack_dir)
-      end
+      # Always init: a failed `convox rack install` can leave a .terraform directory with only some of the providers
+      # (the registry failed part of the way through), and apply then fails with "no version is selected". Init does
+      # nothing when the providers are already there.
+      run!([terraform, 'init', '-input=false', '-upgrade', *color_flags], env: terraform_env, chdir: rack_dir,
+                                                                          next_step: terraform_next_step)
       run!([terraform, 'apply', '-auto-approve', '-input=false', *color_flags], env: terraform_env, chdir: rack_dir,
                                                                                 next_step: terraform_next_step)
     end

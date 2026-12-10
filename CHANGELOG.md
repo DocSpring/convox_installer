@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.1
+
+- Running the install again after `convox rack install` failed during `terraform init` (a registry error part of the way through) now finishes the install. The rack directory was left with some providers missing, and the resume ran `terraform apply` without `init`, which failed with "required by this configuration but no version is selected". Resuming now always runs `terraform init` first.
+
 ## 4.0.0
 
 4.0.0 brings the gem up to date with the current Convox v3 CLI, Terraform or OpenTofu, the AWS provider and Ruby. It also adds a non-interactive mode for CI and coding agents. Scripts written for 3.x keep working with a few changes (see "Upgrading a 3.x script" below).
